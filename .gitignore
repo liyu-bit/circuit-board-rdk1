@@ -1,0 +1,27 @@
+# Keep source media local; commit only selected, compressed demos under assets/.
+local_media/
+*.blend
+*.blend1
+*.wav
+*.avi
+*.log
+local_media/**/*.png
+local_media/**/*.jpg
+local_media/**/*.mp4
+!assets/**/*.png
+!assets/**/*.jpg
+!assets/**/*.mp4
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# OS / Editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

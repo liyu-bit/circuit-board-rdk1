@@ -1,0 +1,1854 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>桌面投影全息 3D 动态中国象棋 - Stage 5 Hologram Chess</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #000000;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    #canvas-container {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #000000;
+    }
+    canvas {
+      display: block;
+      background: #000000;
+      cursor: pointer;
+    }
+
+    /* 赛博科幻 HUD 仪表层 (按 H 键可隐藏) */
+    #hud {
+      position: absolute;
+      top: 16px;
+      left: 20px;
+      color: rgba(0, 240, 255, 0.85);
+      font-size: 13px;
+      letter-spacing: 1px;
+      line-height: 1.6;
+      pointer-events: none;
+      text-shadow: 0 0 8px rgba(0, 240, 255, 0.6);
+      z-index: 10;
+      transition: opacity 0.3s ease;
+    }
+    #hud .title {
+      font-size: 15px;
+      font-weight: bold;
+      color: #ffd700;
+      text-shadow: 0 0 10px rgba(255, 215, 0, 0.7);
+      margin-bottom: 4px;
+    }
+    #hud .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 3px;
+      background: rgba(0, 240, 255, 0.15);
+      border: 1px solid rgba(0, 240, 255, 0.4);
+      margin-right: 6px;
+    }
+    #hud-turn {
+      background: rgba(255, 51, 0, 0.25);
+      border-color: rgba(255, 51, 0, 0.8);
+      color: #ffd700;
+      font-weight: bold;
+      text-shadow: 0 0 8px rgba(255, 215, 0, 0.7);
+    }
+    #hud-audio {
+      background: rgba(0, 255, 120, 0.2);
+      border-color: rgba(0, 255, 120, 0.6);
+      color: #bbfed0;
+    }
+
+    /* 顶部居中：美学风格交互切换栏 */
+    #style-bar {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(0, 20, 40, 0.75);
+      border: 1px solid rgba(0, 240, 255, 0.4);
+      padding: 6px 14px;
+      border-radius: 20px;
+      box-shadow: 0 0 16px rgba(0, 240, 255, 0.25);
+      backdrop-filter: blur(8px);
+      z-index: 20;
+      transition: opacity 0.3s ease;
+    }
+    .style-title {
+      color: #ffd700;
+      font-size: 12px;
+      font-weight: bold;
+      letter-spacing: 1px;
+      margin-right: 4px;
+      text-shadow: 0 0 6px rgba(255, 215, 0, 0.6);
+    }
+    .style-btn {
+      background: rgba(0, 50, 80, 0.6);
+      border: 1px solid rgba(0, 240, 255, 0.3);
+      color: rgba(0, 240, 255, 0.9);
+      padding: 4px 12px;
+      border-radius: 12px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      outline: none;
+    }
+    .style-btn:hover {
+      background: rgba(0, 180, 255, 0.3);
+      border-color: #00f0ff;
+      color: #ffffff;
+      box-shadow: 0 0 10px rgba(0, 240, 255, 0.5);
+    }
+    .style-btn.active {
+      background: linear-gradient(135deg, rgba(255, 215, 0, 0.3), rgba(255, 51, 0, 0.35));
+      border-color: #ffd700;
+      color: #fff4b8;
+      font-weight: bold;
+      box-shadow: 0 0 12px rgba(255, 215, 0, 0.6);
+    }
+
+    #right-hud {
+      position: absolute;
+      top: 16px;
+      right: 20px;
+      text-align: right;
+      color: rgba(255, 215, 0, 0.8);
+      font-size: 12px;
+      letter-spacing: 1px;
+      line-height: 1.6;
+      pointer-events: none;
+      z-index: 10;
+      transition: opacity 0.3s ease;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="canvas-container">
+    <canvas id="chessCanvas"></canvas>
+  </div>
+
+  <!-- 顶部美学风格快速切换栏 -->
+  <div id="style-bar">
+    <span class="style-title">🎨 棋盘美学:</span>
+    <button class="style-btn active" data-style="1" id="btn-style-1">[1] 全息经典</button>
+    <button class="style-btn" data-style="2" id="btn-style-2">[2] 天星古阵</button>
+    <button class="style-btn" data-style="3" id="btn-style-3">[3] 阵营气场</button>
+    <button class="style-btn" data-style="4" id="btn-style-4">[4] 山河沙盘</button>
+  </div>
+
+  <!-- HUD 控制台状态显示 -->
+  <div id="hud">
+    <div class="title">⚡ HOLOGRAM CHESS // 全息象棋投影引擎</div>
+    <div>
+      <span class="badge" id="hud-turn">回合: 红方行棋 [先手]</span>
+      <span class="badge" id="hud-audio">🔊 音效: WebAudio合成开启</span>
+      <span class="badge" id="hud-glow">发光: 高性能线条</span>
+      <span class="badge" id="hud-fps">FPS: 60</span>
+    </div>
+    <div>操作: 鼠标左键点击走棋 | [1~4] 切风格 | [G] 发光模式 | [F11] 全屏 | [H] 隐HUD | [R] 重置</div>
+  </div>
+
+  <div id="right-hud">
+    <div id="hud-style-name">当前风格: 1. 全息未来经典</div>
+    <div style="color: rgba(0, 240, 255, 0.85)">STAGE 3-5: 视听一体化 · 粒子大招 · 连破战报</div>
+  </div>
+
+  <script>
+    /**
+     * 【Stage 5 Hologram Chess】
+     * 视听一体化引擎：平滑物理动画 + 粒子大招 + WebAudio 纯代码合成音效 + 三国杀式连破战报
+     */
+    const canvas = document.getElementById('chessCanvas');
+    const ctx = canvas.getContext('2d');
+    const hudFps = document.getElementById('hud-fps');
+    const hudGlow = document.getElementById('hud-glow');
+    const hudTurn = document.getElementById('hud-turn');
+    const hud = document.getElementById('hud');
+    const rightHud = document.getElementById('right-hud');
+    const styleBar = document.getElementById('style-bar');
+    const hudStyleName = document.getElementById('hud-style-name');
+
+    // 全局渲染配置
+    const CONFIG = {
+      cols: 9,
+      rows: 10,
+      boardMarginRatio: 0.08,
+      boardAspect: 8.0 / 9.0,
+      useHighPerfGlow: true,
+      currentStyle: 1,
+      showHud: true
+    };
+
+    let Board = {
+      x: 0, y: 0, width: 0, height: 0,
+      cellW: 0, cellH: 0, startX: 0, startY: 0
+    };
+
+    // ==========================================
+    // 0. WebAudio 纯代码声音合成系统 (零外部 MP3/WAV 依赖)
+    // ==========================================
+    let audioCtx = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    const SoundFX = {
+      // 1. 选中棋子音效：利刃出鞘高频双正弦滑音
+      select(side) {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc.type = 'sine';
+        const baseFreq = side === 'red' ? 520 : 640;
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 2.1, now + 0.12);
+
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
+      },
+
+      // 2. 移动落子音效：根据兵种定制
+      move(type) {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+
+        if (type === 'N') { // 马：三连哒哒马蹄节奏
+          for (let i = 0; i < 3; i++) {
+            const t = now + i * 0.08;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(240 - i * 20, t);
+            osc.frequency.exponentialRampToValueAtTime(80, t + 0.05);
+            gain.gain.setValueAtTime(0.25, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(t);
+            osc.stop(t + 0.06);
+          }
+        } else if (type === 'R') { // 车：引擎高速涡轮呼啸
+          const osc = audioCtx.createOscillator();
+          const filter = audioCtx.createBiquadFilter();
+          const gain = audioCtx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(140, now);
+          osc.frequency.exponentialRampToValueAtTime(420, now + 0.18);
+          osc.frequency.exponentialRampToValueAtTime(160, now + 0.32);
+
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(400, now);
+          filter.frequency.linearRampToValueAtTime(1800, now + 0.15);
+          filter.frequency.linearRampToValueAtTime(300, now + 0.32);
+
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.35);
+        } else if (type === 'B') { // 象：大地沉闷震鸣
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(95, now);
+          osc.frequency.exponentialRampToValueAtTime(38, now + 0.28);
+          gain.gain.setValueAtTime(0.4, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.32);
+        } else { // 默认清脆机甲落子
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(380, now);
+          osc.frequency.exponentialRampToValueAtTime(110, now + 0.09);
+          gain.gain.setValueAtTime(0.3, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.11);
+        }
+      },
+
+      // 3. 斩杀大招音效：炮火轰鸣、激光切断、重低音殉爆
+      attack(attackerType) {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+
+        if (attackerType === 'C') { // 炮：膛口发射 -> 尖锐呼啸 -> 60Hz 震耳大爆炸
+          // 呼啸高频
+          const whistle = audioCtx.createOscillator();
+          const wGain = audioCtx.createGain();
+          whistle.type = 'sine';
+          whistle.frequency.setValueAtTime(1200, now);
+          whistle.frequency.exponentialRampToValueAtTime(250, now + 0.3);
+          wGain.gain.setValueAtTime(0.2, now);
+          wGain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+          whistle.connect(wGain);
+          wGain.connect(audioCtx.destination);
+          whistle.start(now);
+          whistle.stop(now + 0.32);
+
+          // 爆炸重低音轰鸣
+          const boomTime = now + 0.28;
+          const subOsc = audioCtx.createOscillator();
+          const subGain = audioCtx.createGain();
+          subOsc.type = 'sine';
+          subOsc.frequency.setValueAtTime(120, boomTime);
+          subOsc.frequency.exponentialRampToValueAtTime(32, boomTime + 0.45);
+          subGain.gain.setValueAtTime(0.65, boomTime);
+          subGain.gain.exponentialRampToValueAtTime(0.001, boomTime + 0.5);
+          subOsc.connect(subGain);
+          subGain.connect(audioCtx.destination);
+          subOsc.start(boomTime);
+          subOsc.stop(boomTime + 0.52);
+
+          // 爆炸白噪声破裂音
+          this.playNoiseBurst(boomTime, 0.4, 0.35);
+        } else if (attackerType === 'R') { // 车：激光蓄力与一刀两断破空
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(800, now);
+          osc.frequency.exponentialRampToValueAtTime(150, now + 0.22);
+          gain.gain.setValueAtTime(0.35, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.25);
+          this.playNoiseBurst(now + 0.05, 0.22, 0.3);
+        } else { // 统用猛烈斩击
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(180, now);
+          osc.frequency.exponentialRampToValueAtTime(45, now + 0.35);
+          gain.gain.setValueAtTime(0.5, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.4);
+          this.playNoiseBurst(now, 0.25, 0.25);
+        }
+      },
+
+      // 4. 白噪声爆发 (爆炸碎屑感)
+      playNoiseBurst(startTime, duration, vol) {
+        if (!audioCtx) return;
+        const bufferSize = audioCtx.sampleRate * duration;
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.3));
+        }
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buffer;
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 800;
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(vol, startTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+        noise.start(startTime);
+        noise.stop(startTime + duration);
+      },
+
+      // 5. 战役通报广播 (Web Speech API 纯代码语音合成)
+      broadcastSpeech(text) {
+        if ('speechSynthesis' in window) {
+          try {
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'zh-CN';
+            utterance.rate = 1.05;
+            utterance.pitch = 0.85; // 低沉威严军帅嗓音
+            window.speechSynthesis.speak(utterance);
+          } catch (e) {}
+        }
+      }
+    };
+
+    // ==========================================
+    // 1. 物理粒子池、轨迹光效与震屏引擎
+    // ==========================================
+    const particles = [];
+    const shockwaves = [];
+    const trails = [];
+    let screenShake = { intensity: 0, duration: 0, elapsed: 0 };
+
+    function triggerShake(intensity, duration = 0.25) {
+      screenShake.intensity = intensity;
+      screenShake.duration = duration;
+      screenShake.elapsed = 0;
+    }
+
+    // 生成吃子/击杀爆炸粒子
+    function spawnExplosion(x, y, color = '#ffd700', count = 50) {
+      // 1. 冲击波光环
+      shockwaves.push({
+        x, y,
+        r: 10,
+        maxR: Board.cellW * 1.5,
+        color,
+        alpha: 1.0,
+        speed: Board.cellW * 4.5
+      });
+      shockwaves.push({
+        x, y,
+        r: 5,
+        maxR: Board.cellW * 1.1,
+        color: '#ffffff',
+        alpha: 1.0,
+        speed: Board.cellW * 3.5
+      });
+
+      // 2. 飞溅高能粒子
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = (Math.random() * 6 + 2) * (Board.cellW * 0.05);
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: Math.random() * 3.5 + 1.2,
+          color,
+          alpha: 1.0,
+          decay: Math.random() * 1.5 + 0.8,
+          gravity: 0.15 * (Board.cellW * 0.05)
+        });
+      }
+    }
+
+    // 生成战车双轨烈焰车辙
+    function spawnChariotTrail(fromPos, toPos, color = '#ff4400') {
+      trails.push({
+        from: fromPos,
+        to: toPos,
+        color,
+        alpha: 1.0,
+        decay: 1.2,
+        width: Board.cellW * 0.35,
+        type: 'flame'
+      });
+    }
+
+    // 生成战马日字奔雷残影
+    function spawnHorseLightning(p1, p2, p3, color = '#00f0ff') {
+      trails.push({
+        points: [p1, p2, p3],
+        color,
+        alpha: 1.0,
+        decay: 1.5,
+        type: 'lightning'
+      });
+    }
+
+    // ==========================================
+    // 2. 平滑物理动画移动引擎 (Interpolated Movement)
+    // ==========================================
+    let activeMoveAnim = null; // 当前正在平滑运动的棋子动画
+    let flyingProjectile = null; // 炮弹高抛火球动画
+
+    // ==========================================
+    // 3. 三国杀式战役连破播报系统
+    // ==========================================
+    let killCombo = { red: 0, black: 0 };
+    let bannerAnnounce = null; // { title, sub, color, alpha, scale, timer, maxTime }
+
+    function triggerBattleBanner(title, sub, color = '#ffd700', speechText = '') {
+      bannerAnnounce = {
+        title, sub, color,
+        alpha: 1.0,
+        scale: 0.5,
+        timer: 1.8,
+        maxTime: 1.8
+      };
+      if (speechText) {
+        SoundFX.broadcastSpeech(speechText);
+      }
+    }
+
+    // ==========================================
+    // 4. 32 颗棋子数据模型与正统中国象棋布局
+    // ==========================================
+    let pieces = [];
+    let selectedPiece = null;
+    let legalMoves = [];
+    let legalCaptures = [];
+    let currentTurn = 'red';
+    let lastMove = null;
+    let winner = null;
+
+    function initPieces() {
+      pieces = [];
+      selectedPiece = null;
+      legalMoves = [];
+      legalCaptures = [];
+      currentTurn = 'red';
+      lastMove = null;
+      winner = null;
+      killCombo = { red: 0, black: 0 };
+      activeMoveAnim = null;
+      flyingProjectile = null;
+      bannerAnnounce = null;
+
+      function addPiece(id, type, side, col, row, name) {
+        pieces.push({
+          id, type, side, col, row, name,
+          alive: true
+        });
+      }
+
+      // 黑方
+      addPiece('b_r1', 'R', 'black', 0, 0, '車');
+      addPiece('b_n1', 'N', 'black', 1, 0, '馬');
+      addPiece('b_b1', 'B', 'black', 2, 0, '象');
+      addPiece('b_a1', 'A', 'black', 3, 0, '士');
+      addPiece('b_k',  'K', 'black', 4, 0, '將');
+      addPiece('b_a2', 'A', 'black', 5, 0, '士');
+      addPiece('b_b2', 'B', 'black', 6, 0, '象');
+      addPiece('b_n2', 'N', 'black', 7, 0, '馬');
+      addPiece('b_r2', 'R', 'black', 8, 0, '車');
+      addPiece('b_c1', 'C', 'black', 1, 2, '砲');
+      addPiece('b_c2', 'C', 'black', 7, 2, '砲');
+      for (let i = 0; i < 5; i++) {
+        addPiece(`b_p${i+1}`, 'P', 'black', i * 2, 3, '卒');
+      }
+
+      // 红方
+      addPiece('r_r1', 'R', 'red', 0, 9, '俥');
+      addPiece('r_n1', 'N', 'red', 1, 9, '傌');
+      addPiece('r_b1', 'B', 'red', 2, 9, '相');
+      addPiece('r_a1', 'A', 'red', 3, 9, '仕');
+      addPiece('r_k',  'K', 'red', 4, 9, '帥');
+      addPiece('r_a2', 'A', 'red', 5, 9, '仕');
+      addPiece('r_b2', 'B', 'red', 6, 9, '相');
+      addPiece('r_n2', 'N', 'red', 7, 9, '傌');
+      addPiece('r_r2', 'R', 'red', 8, 9, '俥');
+      addPiece('r_c1', 'C', 'red', 1, 7, '炮');
+      addPiece('r_c2', 'C', 'red', 7, 7, '炮');
+      for (let i = 0; i < 5; i++) {
+        addPiece(`r_p${i+1}`, 'P', 'red', i * 2, 6, '兵');
+      }
+
+      updateTurnHUD();
+    }
+
+    function getPieceAt(col, row) {
+      return pieces.find(p => p.alive && p.col === col && p.row === row) || null;
+    }
+
+    function isInsideBoard(col, row) {
+      return col >= 0 && col < CONFIG.cols && row >= 0 && row < CONFIG.rows;
+    }
+
+    // 严密正统规则引擎
+    function calculateLegalActions(piece) {
+      const moves = [];
+      const captures = [];
+      if (!piece || !piece.alive) return { moves, captures };
+
+      const c = piece.col;
+      const r = piece.row;
+      const isRed = piece.side === 'red';
+
+      function checkTarget(targetCol, targetRow) {
+        if (!isInsideBoard(targetCol, targetRow)) return;
+        const target = getPieceAt(targetCol, targetRow);
+        if (!target) {
+          moves.push({ col: targetCol, row: targetRow });
+        } else if (target.side !== piece.side) {
+          captures.push({ col: targetCol, row: targetRow, target });
+        }
+      }
+
+      switch (piece.type) {
+        case 'K': { // 将 / 帅
+          const palaceMinR = isRed ? 7 : 0;
+          const palaceMaxR = isRed ? 9 : 2;
+          [[0, 1], [0, -1], [1, 0], [-1, 0]].forEach(([dc, dr]) => {
+            const nc = c + dc; const nr = r + dr;
+            if (nc >= 3 && nc <= 5 && nr >= palaceMinR && nr <= palaceMaxR) {
+              checkTarget(nc, nr);
+            }
+          });
+          // 白脸将飞将
+          const stepR = isRed ? -1 : 1;
+          let scanR = r + stepR;
+          while (scanR >= 0 && scanR <= 9) {
+            const p = getPieceAt(c, scanR);
+            if (p) {
+              if (p.type === 'K' && p.side !== piece.side) {
+                captures.push({ col: c, row: scanR, target: p });
+              }
+              break;
+            }
+            scanR += stepR;
+          }
+          break;
+        }
+
+        case 'A': { // 士 / 仕
+          const palaceMinR = isRed ? 7 : 0;
+          const palaceMaxR = isRed ? 9 : 2;
+          [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([dc, dr]) => {
+            const nc = c + dc; const nr = r + dr;
+            if (nc >= 3 && nc <= 5 && nr >= palaceMinR && nr <= palaceMaxR) {
+              checkTarget(nc, nr);
+            }
+          });
+          break;
+        }
+
+        case 'B': { // 象 / 相
+          [[2, 2], [2, -2], [-2, 2], [-2, -2]].forEach(([dc, dr]) => {
+            const nc = c + dc; const nr = r + dr;
+            if (isRed && nr < 5) return;
+            if (!isRed && nr > 4) return;
+            if (!getPieceAt(c + dc / 2, r + dr / 2)) {
+              checkTarget(nc, nr);
+            }
+          });
+          break;
+        }
+
+        case 'N': { // 马 / 傌
+          const horseMoves = [
+            { dc: 1,  dr: 2,  bc: 0, br: 1 }, { dc: -1, dr: 2,  bc: 0, br: 1 },
+            { dc: 1,  dr: -2, bc: 0, br: -1 }, { dc: -1, dr: -2, bc: 0, br: -1 },
+            { dc: 2,  dr: 1,  bc: 1, br: 0 }, { dc: 2,  dr: -1, bc: 1, br: 0 },
+            { dc: -2, dr: 1,  bc: -1, br: 0 }, { dc: -2, dr: -1, bc: -1, br: 0 }
+          ];
+          horseMoves.forEach(m => {
+            if (!getPieceAt(c + m.bc, r + m.br)) {
+              checkTarget(c + m.dc, r + m.dr);
+            }
+          });
+          break;
+        }
+
+        case 'R': { // 车 / 俥
+          [[0, 1], [0, -1], [1, 0], [-1, 0]].forEach(([dc, dr]) => {
+            let sc = c + dc; let sr = r + dr;
+            while (isInsideBoard(sc, sr)) {
+              const target = getPieceAt(sc, sr);
+              if (!target) {
+                moves.push({ col: sc, row: sr });
+              } else {
+                if (target.side !== piece.side) captures.push({ col: sc, row: sr, target });
+                break;
+              }
+              sc += dc; sr += dr;
+            }
+          });
+          break;
+        }
+
+        case 'C': { // 炮 / 砲
+          [[0, 1], [0, -1], [1, 0], [-1, 0]].forEach(([dc, dr]) => {
+            let sc = c + dc; let sr = r + dr;
+            let foundHurdle = false;
+            while (isInsideBoard(sc, sr)) {
+              const target = getPieceAt(sc, sr);
+              if (!foundHurdle) {
+                if (!target) moves.push({ col: sc, row: sr });
+                else foundHurdle = true;
+              } else {
+                if (target) {
+                  if (target.side !== piece.side) captures.push({ col: sc, row: sr, target });
+                  break;
+                }
+              }
+              sc += dc; sr += dr;
+            }
+          });
+          break;
+        }
+
+        case 'P': { // 兵 / 卒
+          const fwdR = isRed ? -1 : 1;
+          const passedRiver = isRed ? r < 5 : r > 4;
+          checkTarget(c, r + fwdR);
+          if (passedRiver) {
+            checkTarget(c - 1, r);
+            checkTarget(c + 1, r);
+          }
+          break;
+        }
+      }
+
+      return { moves, captures };
+    }
+
+    // 交互点击判定
+    function handleCellAction(col, row) {
+      initAudio(); // 确保用户点击后激活 AudioContext
+
+      if (winner) {
+        initPieces();
+        return;
+      }
+
+      // 如果当前正有动画在飞，锁住操作避免错乱
+      if (activeMoveAnim || flyingProjectile) return;
+
+      const clickedPiece = getPieceAt(col, row);
+
+      // 未选棋子
+      if (!selectedPiece) {
+        if (clickedPiece && clickedPiece.side === currentTurn) {
+          selectPiece(clickedPiece);
+          SoundFX.select(clickedPiece.side);
+        }
+        return;
+      }
+
+      // 已选棋子：点击自身取消
+      if (clickedPiece && clickedPiece === selectedPiece) {
+        deselectPiece();
+        return;
+      }
+
+      // 已选棋子：点击己方其他棋子换选
+      if (clickedPiece && clickedPiece.side === currentTurn) {
+        selectPiece(clickedPiece);
+        SoundFX.select(clickedPiece.side);
+        return;
+      }
+
+      // 点击合法空地走子
+      const legalMove = legalMoves.find(m => m.col === col && m.row === row);
+      if (legalMove) {
+        startMoveAnimation(selectedPiece, col, row, null);
+        return;
+      }
+
+      // 点击敌方击杀吃子
+      const legalCap = legalCaptures.find(c => c.col === col && c.row === row);
+      if (legalCap) {
+        startMoveAnimation(selectedPiece, col, row, legalCap.target);
+        return;
+      }
+
+      deselectPiece();
+    }
+
+    function selectPiece(piece) {
+      selectedPiece = piece;
+      const actions = calculateLegalActions(piece);
+      legalMoves = actions.moves;
+      legalCaptures = actions.captures;
+    }
+
+    function deselectPiece() {
+      selectedPiece = null;
+      legalMoves = [];
+      legalCaptures = [];
+    }
+
+    // 启动物理平滑移动与大招动画
+    function startMoveAnimation(piece, destCol, destRow, capturedTarget) {
+      const fromPos = gridToScreen(piece.col, piece.row);
+      const toPos = gridToScreen(destCol, destRow);
+
+      lastMove = {
+        from: { col: piece.col, row: piece.row },
+        to: { col: destCol, row: destRow }
+      };
+
+      // 1. 若是战车，产生烈焰车辙
+      if (piece.type === 'R') {
+        spawnChariotTrail(fromPos, toPos, piece.side === 'red' ? '#ff4400' : '#00e5ff');
+      }
+
+      // 2. 若是战马，生成日字拐角 waypoint 与闪电残影
+      let horseWaypoint = null;
+      if (piece.type === 'N') {
+        const dc = destCol - piece.col;
+        const dr = destRow - piece.row;
+        // 先直一格的拐点
+        const midCol = Math.abs(dc) === 2 ? piece.col + Math.sign(dc) : piece.col;
+        const midRow = Math.abs(dr) === 2 ? piece.row + Math.sign(dr) : piece.row;
+        horseWaypoint = gridToScreen(midCol, midRow);
+        spawnHorseLightning(fromPos, horseWaypoint, toPos, piece.side === 'red' ? '#ffd700' : '#00f0ff');
+      }
+
+      // 3. 若是炮吃子：炮留在原地，发射高抛飞天火球粒子弹！
+      if (piece.type === 'C' && capturedTarget) {
+        flyingProjectile = {
+          piece,
+          from: fromPos,
+          to: toPos,
+          destCol, destRow,
+          capturedTarget,
+          progress: 0,
+          duration: 0.38,
+          elapsed: 0
+        };
+        SoundFX.attack('C');
+        deselectPiece();
+        return;
+      }
+
+      // 普通走子/斩杀移动动画
+      activeMoveAnim = {
+        piece,
+        from: fromPos,
+        to: toPos,
+        destCol,
+        destRow,
+        capturedTarget,
+        horseWaypoint,
+        progress: 0,
+        duration: piece.type === 'B' ? 0.42 : 0.32, // 战象飞跃更具重量感
+        elapsed: 0
+      };
+
+      if (capturedTarget) {
+        SoundFX.attack(piece.type);
+      } else {
+        SoundFX.move(piece.type);
+      }
+
+      deselectPiece();
+    }
+
+    // 动画完成收尾逻辑
+    function finalizeMove(piece, destCol, destRow, capturedTarget) {
+      const toPos = gridToScreen(destCol, destRow);
+
+      if (capturedTarget) {
+        capturedTarget.alive = false;
+        const capSide = piece.side;
+        killCombo[capSide]++;
+
+        // 斩杀粒子大爆发
+        const explodeColor = piece.side === 'red' ? '#ffd700' : '#00f0ff';
+        spawnExplosion(toPos.x, toPos.y, explodeColor, piece.type === 'C' || piece.type === 'B' ? 65 : 45);
+        triggerShake(piece.type === 'C' || piece.type === 'B' ? 9 : 5, 0.22);
+
+        // 三国杀式连破战报系统
+        const combo = killCombo[capSide];
+        if (capturedTarget.type === 'K') {
+          winner = piece.side;
+          triggerBattleBanner('🏆 终局 · 天下归心', '绝杀敌方老将，战局定鼎！', '#ffd700', '绝杀！天下归心！');
+        } else if (combo === 1) {
+          triggerBattleBanner('⚔️ 破阵 · 先拔头筹', `斩敌【${capturedTarget.name}】，先声夺人！`, '#ffd700', '破阵！先拔头筹！');
+        } else if (combo === 2) {
+          triggerBattleBanner('🔥 连破 · 势如破竹', `连斩两将，所向披靡！`, '#ff6600', '连破！势如破竹！');
+        } else if (combo === 3) {
+          triggerBattleBanner('⚡ 三破 · 席卷八荒', `锐不可当，直逼主营！`, '#ff0055', '三破！席卷八荒！');
+        } else {
+          triggerBattleBanner('👑 绝尘 · 横扫千军', `势倾朝野，不可阻挡！`, '#ffd700', '绝尘！横扫千军！');
+        }
+      } else {
+        // 己方没吃子，连破重置
+        killCombo[piece.side] = 0;
+        // 普通走步微弱落子波纹
+        shockwaves.push({
+          x: toPos.x, y: toPos.y,
+          r: 5, maxR: Board.cellW * 0.45,
+          color: piece.side === 'red' ? 'rgba(255, 170, 0, 0.6)' : 'rgba(0, 240, 255, 0.6)',
+          alpha: 0.8,
+          speed: Board.cellW * 1.5
+        });
+      }
+
+      piece.col = destCol;
+      piece.row = destRow;
+
+      if (!winner) {
+        currentTurn = currentTurn === 'red' ? 'black' : 'red';
+      }
+      updateTurnHUD();
+    }
+
+    function updateTurnHUD() {
+      if (winner) {
+        const winTitle = winner === 'red' ? '🎉 红方绝杀！天子裁决胜' : '🎉 黑方绝杀！神将破阵胜';
+        hudTurn.innerText = winTitle;
+        hudTurn.style.background = 'rgba(255, 215, 0, 0.4)';
+        hudTurn.style.borderColor = '#ffd700';
+      } else {
+        const isRed = currentTurn === 'red';
+        hudTurn.innerText = isRed ? '回合: 红方行棋 [先手]' : '回合: 黑方行棋';
+        hudTurn.style.background = isRed ? 'rgba(255, 51, 0, 0.28)' : 'rgba(0, 240, 255, 0.22)';
+        hudTurn.style.borderColor = isRed ? 'rgba(255, 51, 0, 0.8)' : 'rgba(0, 240, 255, 0.8)';
+      }
+    }
+
+    // 鼠标点击事件
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+
+      const colFloat = (mouseX - Board.startX) / Board.cellW;
+      const rowFloat = (mouseY - Board.startY) / Board.cellH;
+      const nearestCol = Math.round(colFloat);
+      const nearestRow = Math.round(rowFloat);
+
+      const dist = Math.hypot(colFloat - nearestCol, rowFloat - nearestRow);
+      if (dist <= 0.46 && isInsideBoard(nearestCol, nearestRow)) {
+        handleCellAction(nearestCol, nearestRow);
+      } else {
+        deselectPiece();
+      }
+    });
+
+    // ==========================================
+    // 5. 虚拟河流与星尘系统
+    // ==========================================
+    const WATER_FOAM_COUNT = 130;
+    const waterFoamParticles = [];
+    function initRiverParticles() {
+      waterFoamParticles.length = 0;
+      for (let i = 0; i < WATER_FOAM_COUNT; i++) {
+        waterFoamParticles.push({
+          u: Math.random(), v: Math.random(),
+          speed: 0.04 + Math.random() * 0.12,
+          size: 1.0 + Math.random() * 2.8,
+          alpha: 0.2 + Math.random() * 0.75,
+          phase: Math.random() * Math.PI * 2,
+          freq: 1.5 + Math.random() * 3.0,
+          colorHue: 175 + Math.random() * 45
+        });
+      }
+    }
+
+    const STAR_DUST_COUNT = 50;
+    const starDust = [];
+    function initStarDust() {
+      starDust.length = 0;
+      for (let i = 0; i < STAR_DUST_COUNT; i++) {
+        starDust.push({
+          x: Math.random(), y: Math.random(),
+          vx: (Math.random() - 0.5) * 0.0003,
+          vy: -0.0002 - Math.random() * 0.0004,
+          size: 0.8 + Math.random() * 2.0,
+          alpha: 0.2 + Math.random() * 0.7,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    function resizeCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      const winW = window.innerWidth;
+      const winH = window.innerHeight;
+
+      canvas.width = Math.floor(winW * dpr);
+      canvas.height = Math.floor(winH * dpr);
+      canvas.style.width = winW + 'px';
+      canvas.style.height = winH + 'px';
+
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.scale(dpr, dpr);
+
+      const availableW = winW * (1 - CONFIG.boardMarginRatio * 2);
+      const availableH = winH * (1 - CONFIG.boardMarginRatio * 2);
+
+      let targetW, targetH;
+      if (availableW / availableH > CONFIG.boardAspect) {
+        targetH = availableH;
+        targetW = targetH * CONFIG.boardAspect;
+      } else {
+        targetW = availableW;
+        targetH = targetW / CONFIG.boardAspect;
+      }
+
+      Board.width = targetW;
+      Board.height = targetH;
+      Board.cellW = targetW / (CONFIG.cols - 1);
+      Board.cellH = targetH / (CONFIG.rows - 1);
+      Board.startX = (winW - targetW) / 2;
+      Board.startY = (winH - targetH) / 2;
+    }
+
+    function gridToScreen(col, row) {
+      return {
+        x: Board.startX + col * Board.cellW,
+        y: Board.startY + row * Board.cellH
+      };
+    }
+
+    function drawGlow(drawPath, color, lineWidth, blurRadius = 12) {
+      if (CONFIG.useHighPerfGlow) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = 0.18;
+        ctx.lineWidth = lineWidth + blurRadius * 0.75;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        drawPath();
+        ctx.stroke();
+
+        ctx.globalAlpha = 0.45;
+        ctx.lineWidth = lineWidth + blurRadius * 0.35;
+        ctx.beginPath();
+        drawPath();
+        ctx.stroke();
+
+        ctx.globalAlpha = 0.95;
+        ctx.lineWidth = lineWidth;
+        ctx.beginPath();
+        drawPath();
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.shadowColor = color;
+        ctx.shadowBlur = blurRadius;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lineWidth;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        drawPath();
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // 绘制充盈长河
+    function drawFilledFluidRiver(time) {
+      const topY = Board.startY + 4 * Board.cellH;
+      const botY = Board.startY + 5 * Board.cellH;
+      const riverH = botY - topY;
+      const riverW = Board.width;
+      const startX = Board.startX;
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+
+      const baseGrad = ctx.createLinearGradient(startX, topY, startX, botY);
+      baseGrad.addColorStop(0, 'rgba(0, 90, 180, 0.25)');
+      baseGrad.addColorStop(0.2, 'rgba(0, 160, 240, 0.40)');
+      baseGrad.addColorStop(0.5, 'rgba(0, 220, 255, 0.50)');
+      baseGrad.addColorStop(0.8, 'rgba(0, 140, 220, 0.38)');
+      baseGrad.addColorStop(1, 'rgba(0, 70, 150, 0.22)');
+      ctx.fillStyle = baseGrad;
+      ctx.fillRect(startX, topY, riverW, riverH);
+
+      const fluidLayers = [
+        { speed: 1.2, freq: 0.015, amp: riverH * 0.18, yRatio: 0.28, color: 'rgba(0, 190, 255, 0.22)', phase: 0 },
+        { speed: -0.9, freq: 0.022, amp: riverH * 0.22, yRatio: 0.50, color: 'rgba(0, 240, 255, 0.28)', phase: 2.1 },
+        { speed: 1.8, freq: 0.018, amp: riverH * 0.15, yRatio: 0.72, color: 'rgba(50, 120, 255, 0.24)', phase: 4.3 },
+        { speed: -1.5, freq: 0.030, amp: riverH * 0.12, yRatio: 0.42, color: 'rgba(0, 255, 230, 0.30)', phase: 1.5 }
+      ];
+
+      fluidLayers.forEach((layer) => {
+        ctx.fillStyle = layer.color;
+        ctx.beginPath();
+        const baseLineY = topY + riverH * layer.yRatio;
+        ctx.moveTo(startX, botY);
+        ctx.lineTo(startX, baseLineY);
+        for (let x = 0; x <= riverW; x += 12) {
+          const px = startX + x;
+          const py = baseLineY + 
+                     Math.sin(x * layer.freq + time * layer.speed + layer.phase) * layer.amp +
+                     Math.cos(x * 0.01 - time * 0.6) * (layer.amp * 0.35);
+          ctx.lineTo(px, py);
+        }
+        ctx.lineTo(startX + riverW, botY);
+        ctx.closePath();
+        ctx.fill();
+      });
+
+      for (let s = 0; s < 5; s++) {
+        const streamSpeed = 1.0 + s * 0.35;
+        const streamYRatio = 0.15 + s * 0.18;
+        const streamColor = `rgba(0, 255, 255, ${0.35 - s * 0.04})`;
+        drawGlow(() => {
+          for (let x = 0; x <= riverW; x += 10) {
+            const sx = startX + x;
+            const sy = topY + riverH * streamYRatio +
+                       Math.sin(x * 0.025 + time * streamSpeed + s * 1.3) * (5 + s * 2) +
+                       Math.cos(x * 0.012 - time * 0.8) * 4;
+            if (x === 0) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          }
+        }, streamColor, 1.4, 8);
+      }
+
+      waterFoamParticles.forEach(p => {
+        p.u += p.speed * 0.0035;
+        if (p.u > 1.0) p.u = 0.0;
+        const px = startX + p.u * riverW;
+        const py = topY + p.v * riverH + Math.sin(time * p.freq + p.phase) * (riverH * 0.12);
+        const curAlpha = p.alpha * (0.6 + 0.4 * Math.sin(time * 4 + p.phase));
+        ctx.fillStyle = `hsla(${p.colorHue}, 100%, 80%, ${curAlpha})`;
+        ctx.beginPath();
+        ctx.arc(px, py, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      drawGlow(() => {
+        for (let x = 0; x <= riverW; x += 12) {
+          const sx = startX + x;
+          const sy = topY + Math.sin(x * 0.04 + time * 2.2) * 2.0;
+          if (x === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+      }, 'rgba(0, 240, 255, 0.75)', 1.8, 10);
+
+      drawGlow(() => {
+        for (let x = 0; x <= riverW; x += 12) {
+          const sx = startX + x;
+          const sy = botY + Math.sin(x * 0.045 - time * 2.0) * 2.0;
+          if (x === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+      }, 'rgba(255, 170, 0, 0.75)', 1.8, 10);
+
+      ctx.restore();
+    }
+
+    // 美学风格 2、3、4
+    function renderStyle2_CelestialStars(time) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      starDust.forEach(s => {
+        s.y += s.vy; s.x += s.vx;
+        if (s.y < 0) s.y = 1.0;
+        if (s.x < 0) s.x = 1.0;
+        if (s.x > 1.0) s.x = 0;
+        const sx = Board.startX + s.x * Board.width;
+        const sy = Board.startY + s.y * Board.height;
+        const a = s.alpha * (0.5 + 0.5 * Math.sin(time * 2 + s.phase));
+        ctx.fillStyle = `rgba(180, 230, 255, ${a})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, s.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      for (let r = 0; r < CONFIG.rows; r++) {
+        for (let c = 0; c < CONFIG.cols; c++) {
+          const pos = gridToScreen(c, r);
+          const starPhase = (c * 7 + r * 13) * 0.2;
+          const pulse = 0.5 + 0.5 * Math.sin(time * 2.5 + starPhase);
+          const isPalace = (c >= 3 && c <= 5) && ((r >= 0 && r <= 2) || (r >= 7 && r <= 9));
+          const nodeColor = isPalace ? 'rgba(255, 215, 0, ' : 'rgba(0, 240, 255, ';
+          const outerR = isPalace ? 4.5 + pulse * 2.5 : 3.0 + pulse * 1.5;
+          ctx.fillStyle = `${nodeColor}${0.6 + pulse * 0.4})`;
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, outerR * 0.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    function renderStyle3_DomainAura(time) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const pulseBlack = 0.8 + 0.2 * Math.sin(time * 1.5);
+      const pulseRed = 0.8 + 0.2 * Math.sin(time * 1.5 + Math.PI);
+
+      const blackGrad = ctx.createRadialGradient(
+        Board.startX + Board.width * 0.5, Board.startY + Board.height * 0.22, 10,
+        Board.startX + Board.width * 0.5, Board.startY + Board.height * 0.22, Board.width * 0.65
+      );
+      blackGrad.addColorStop(0, `rgba(0, 210, 255, ${0.16 * pulseBlack})`);
+      blackGrad.addColorStop(0.5, `rgba(90, 0, 255, ${0.10 * pulseBlack})`);
+      blackGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = blackGrad;
+      ctx.fillRect(Board.startX - 20, Board.startY - 20, Board.width + 40, Board.height * 0.45);
+
+      const redGrad = ctx.createRadialGradient(
+        Board.startX + Board.width * 0.5, Board.startY + Board.height * 0.78, 10,
+        Board.startX + Board.width * 0.5, Board.startY + Board.height * 0.78, Board.width * 0.65
+      );
+      redGrad.addColorStop(0, `rgba(255, 170, 0, ${0.18 * pulseRed})`);
+      redGrad.addColorStop(0.5, `rgba(255, 40, 0, ${0.12 * pulseRed})`);
+      redGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = redGrad;
+      ctx.fillRect(Board.startX - 20, Board.startY + Board.height * 0.55, Board.width + 40, Board.height * 0.45);
+      ctx.restore();
+    }
+
+    function renderStyle4_Topography(time) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 1; i <= 4; i++) {
+        const radiusFactor = i * 0.22;
+        const topoPulse = 0.25 + 0.1 * Math.sin(time * 1.8 + i);
+        drawGlow(() => {
+          const cx = Board.startX + Board.width * 0.5;
+          const cy = Board.startY + Board.cellH;
+          ctx.ellipse(cx, cy, Board.cellW * (1.2 + radiusFactor), Board.cellH * (0.8 + radiusFactor * 0.6), 0, 0, Math.PI * 2);
+        }, `rgba(0, 200, 255, ${topoPulse})`, 0.8, 6);
+
+        drawGlow(() => {
+          const cx = Board.startX + Board.width * 0.5;
+          const cy = Board.startY + Board.height - Board.cellH;
+          ctx.ellipse(cx, cy, Board.cellW * (1.2 + radiusFactor), Board.cellH * (0.8 + radiusFactor * 0.6), 0, 0, Math.PI * 2);
+        }, `rgba(255, 180, 0, ${topoPulse})`, 0.8, 6);
+      }
+      ctx.font = '10px monospace';
+      ctx.fillStyle = 'rgba(0, 240, 255, 0.65)';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const colLabels = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
+      for (let c = 0; c < 9; c++) {
+        const x = Board.startX + c * Board.cellW;
+        ctx.fillText(colLabels[c], x, Board.startY - 18);
+        ctx.fillText(colLabels[c], x, Board.startY + Board.height + 18);
+      }
+      ctx.textAlign = 'right';
+      for (let r = 0; r < 10; r++) {
+        ctx.fillText(10 - r, Board.startX - 18, Board.startY + r * Board.cellH);
+      }
+      ctx.textAlign = 'left';
+      for (let r = 0; r < 10; r++) {
+        ctx.fillText(10 - r, Board.startX + Board.width + 18, Board.startY + r * Board.cellH);
+      }
+      ctx.restore();
+    }
+
+    function drawCrossMark(col, row, color = 'rgba(0, 240, 255, 0.75)') {
+      const pos = gridToScreen(col, row);
+      const gap = 5; const len = 9; const d = 3;
+      drawGlow(() => {
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([signX, signY]) => {
+          if ((col === 0 && signX === -1) || (col === 8 && signX === 1)) return;
+          const cx = pos.x + signX * gap; const cy = pos.y + signY * gap;
+          ctx.moveTo(cx, cy + signY * d); ctx.lineTo(cx, cy); ctx.lineTo(cx + signX * len, cy);
+          ctx.moveTo(cx + signX * d, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy + signY * len);
+        });
+      }, color, 1.2, 8);
+    }
+
+    function drawPalaceLines(time) {
+      const pBlackTopL = gridToScreen(3, 0); const pBlackBotR = gridToScreen(5, 2);
+      const pBlackTopR = gridToScreen(5, 0); const pBlackBotL = gridToScreen(3, 2);
+      const pRedTopL = gridToScreen(3, 7); const pRedBotR = gridToScreen(5, 9);
+      const pRedTopR = gridToScreen(5, 7); const pRedBotL = gridToScreen(3, 9);
+
+      const pulseBlack = 0.5 + 0.3 * Math.sin(time * 2.0);
+      const pulseRed = 0.5 + 0.3 * Math.sin(time * 2.0 + Math.PI);
+
+      drawGlow(() => {
+        ctx.moveTo(pBlackTopL.x, pBlackTopL.y); ctx.lineTo(pBlackBotR.x, pBlackBotR.y);
+        ctx.moveTo(pBlackTopR.x, pBlackTopR.y); ctx.lineTo(pBlackBotL.x, pBlackBotL.y);
+      }, `rgba(0, 240, 255, ${pulseBlack})`, 1.5, 10);
+
+      drawGlow(() => {
+        ctx.moveTo(pRedTopL.x, pRedTopL.y); ctx.lineTo(pRedBotR.x, pRedBotR.y);
+        ctx.moveTo(pRedTopR.x, pRedTopR.y); ctx.lineTo(pRedBotL.x, pRedBotL.y);
+      }, `rgba(255, 170, 0, ${pulseRed})`, 1.5, 10);
+    }
+
+    function renderBoard(time) {
+      const breath = 0.75 + 0.25 * Math.sin(time * 1.5);
+      const gridColor = `rgba(0, 210, 255, ${0.45 * breath})`;
+      const borderOuterColor = `rgba(0, 240, 255, ${0.85 * breath})`;
+      const borderGold = `rgba(255, 215, 0, ${0.7 * breath})`;
+
+      if (CONFIG.currentStyle === 2) renderStyle2_CelestialStars(time);
+      else if (CONFIG.currentStyle === 3) renderStyle3_DomainAura(time);
+      else if (CONFIG.currentStyle === 4) renderStyle4_Topography(time);
+
+      drawGlow(() => { ctx.rect(Board.startX, Board.startY, Board.width, Board.height); }, borderOuterColor, 2.0, 14);
+
+      const pad = 12;
+      drawGlow(() => { ctx.rect(Board.startX - pad, Board.startY - pad, Board.width + pad * 2, Board.height + pad * 2); }, 'rgba(0, 180, 255, 0.22)', 1.0, 6);
+
+      const cornerLen = 20;
+      drawGlow(() => {
+        ctx.moveTo(Board.startX - pad - 6, Board.startY - pad + cornerLen);
+        ctx.lineTo(Board.startX - pad - 6, Board.startY - pad - 6);
+        ctx.lineTo(Board.startX - pad + cornerLen, Board.startY - pad - 6);
+        ctx.moveTo(Board.startX + Board.width + pad + 6 - cornerLen, Board.startY - pad - 6);
+        ctx.lineTo(Board.startX + Board.width + pad + 6, Board.startY - pad - 6);
+        ctx.lineTo(Board.startX + Board.width + pad + 6, Board.startY - pad + cornerLen);
+        ctx.moveTo(Board.startX + Board.width + pad + 6, Board.startY + Board.height + pad + 6 - cornerLen);
+        ctx.lineTo(Board.startX + Board.width + pad + 6, Board.startY + Board.height + pad + 6);
+        ctx.lineTo(Board.startX + Board.width + pad + 6 - cornerLen, Board.startY + Board.height + pad + 6);
+        ctx.moveTo(Board.startX - pad + cornerLen, Board.startY + Board.height + pad + 6);
+        ctx.lineTo(Board.startX - pad - 6, Board.startY + Board.height + pad + 6);
+        ctx.lineTo(Board.startX - pad - 6, Board.startY + Board.height + pad + 6 - cornerLen);
+      }, borderGold, 2.2, 12);
+
+      drawGlow(() => {
+        for (let row = 0; row < CONFIG.rows; row++) {
+          const y = Board.startY + row * Board.cellH;
+          ctx.moveTo(Board.startX, y); ctx.lineTo(Board.startX + Board.width, y);
+        }
+      }, gridColor, 1.2, 8);
+
+      drawGlow(() => {
+        for (let col = 1; col < CONFIG.cols - 1; col++) {
+          const x = Board.startX + col * Board.cellW;
+          ctx.moveTo(x, Board.startY); ctx.lineTo(x, Board.startY + 4 * Board.cellH);
+          ctx.moveTo(x, Board.startY + 5 * Board.cellH); ctx.lineTo(x, Board.startY + 9 * Board.cellH);
+        }
+        ctx.moveTo(Board.startX, Board.startY); ctx.lineTo(Board.startX, Board.startY + Board.height);
+        ctx.moveTo(Board.startX + Board.width, Board.startY); ctx.lineTo(Board.startX + Board.width, Board.startY + Board.height);
+      }, gridColor, 1.2, 8);
+
+      drawPalaceLines(time);
+      drawFilledFluidRiver(time);
+
+      drawCrossMark(1, 2); drawCrossMark(7, 2);
+      drawCrossMark(1, 7); drawCrossMark(7, 7);
+      for (let c = 0; c < 9; c += 2) {
+        drawCrossMark(c, 3); drawCrossMark(c, 6);
+      }
+    }
+
+    // ==========================================
+    // 6. 粒子大招、冲击波与动态轨迹绘制渲染
+    // ==========================================
+    function renderParticlesAndTrails(delta, time) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+
+      // 1. 战车烈焰车辙与闪电残影
+      for (let i = trails.length - 1; i >= 0; i--) {
+        const tr = trails[i];
+        tr.alpha -= delta * tr.decay;
+        if (tr.alpha <= 0) {
+          trails.splice(i, 1);
+          continue;
+        }
+
+        if (tr.type === 'flame') {
+          ctx.strokeStyle = tr.color;
+          ctx.lineWidth = tr.width * (0.8 + 0.2 * Math.sin(time * 15));
+          ctx.globalAlpha = tr.alpha * 0.6;
+          ctx.beginPath();
+          ctx.moveTo(tr.from.x, tr.from.y);
+          ctx.lineTo(tr.to.x, tr.to.y);
+          ctx.stroke();
+
+          // 核心炽白热轨
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = tr.width * 0.2;
+          ctx.globalAlpha = tr.alpha * 0.8;
+          ctx.stroke();
+        } else if (tr.type === 'lightning') {
+          // 锯齿闪电链
+          ctx.strokeStyle = tr.color;
+          ctx.lineWidth = 2.5;
+          ctx.globalAlpha = tr.alpha;
+          ctx.beginPath();
+          const [p1, p2, p3] = tr.points;
+          ctx.moveTo(p1.x, p1.y);
+          // 产生微小电弧抖动
+          const jitter1 = (Math.random() - 0.5) * 6;
+          const jitter2 = (Math.random() - 0.5) * 6;
+          ctx.lineTo(p2.x + jitter1, p2.y + jitter2);
+          ctx.lineTo(p3.x, p3.y);
+          ctx.stroke();
+        }
+      }
+
+      // 2. 冲击波膨胀环
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i];
+        sw.r += sw.speed * delta;
+        sw.alpha = Math.max(0, 1.0 - sw.r / sw.maxR);
+        if (sw.r >= sw.maxR || sw.alpha <= 0) {
+          shockwaves.splice(i, 1);
+          continue;
+        }
+        ctx.strokeStyle = sw.color;
+        ctx.lineWidth = 3.5 * sw.alpha;
+        ctx.globalAlpha = sw.alpha;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // 3. 爆炸粒子物理系统
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += p.gravity;
+        p.vx *= 0.96;
+        p.vy *= 0.96;
+        p.alpha -= delta * p.decay;
+
+        if (p.alpha <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = p.alpha;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * (0.5 + 0.5 * p.alpha), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 4. 高抛火球飞行实体 (炮斩杀时)
+      if (flyingProjectile) {
+        flyingProjectile.elapsed += delta;
+        const progress = Math.min(1.0, flyingProjectile.elapsed / flyingProjectile.duration);
+        flyingProjectile.progress = progress;
+
+        const from = flyingProjectile.from;
+        const to = flyingProjectile.to;
+        // 抛物线插值
+        const curX = from.x + (to.x - from.x) * progress;
+        const arcY = Math.sin(progress * Math.PI) * (Board.cellH * 1.8);
+        const curY = from.y + (to.y - from.y) * progress - arcY;
+
+        // 尾烟火焰粒子
+        for (let k = 0; k < 3; k++) {
+          particles.push({
+            x: curX + (Math.random() - 0.5) * 6,
+            y: curY + (Math.random() - 0.5) * 6,
+            vx: (Math.random() - 0.5) * 2,
+            vy: (Math.random() - 0.5) * 2 + 1,
+            size: Math.random() * 3.5 + 2,
+            color: Math.random() > 0.4 ? '#ff3b00' : '#ffd700',
+            alpha: 0.9,
+            decay: 2.8,
+            gravity: 0
+          });
+        }
+
+        // 核心炽热高光弹头
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = '#ff3b00';
+        ctx.shadowBlur = 18;
+        ctx.beginPath();
+        ctx.arc(curX, curY, 8, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (progress >= 1.0) {
+          finalizeMove(flyingProjectile.piece, flyingProjectile.destCol, flyingProjectile.destRow, flyingProjectile.capturedTarget);
+          flyingProjectile = null;
+        }
+      }
+
+      ctx.restore();
+    }
+
+    // ==========================================
+    // 7. 棋子与高亮视觉渲染系统 (支持平滑飞行运动)
+    // ==========================================
+    function renderHighlights(time) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+
+      if (lastMove) {
+        const fromPos = gridToScreen(lastMove.from.col, lastMove.from.row);
+        const toPos = gridToScreen(lastMove.to.col, lastMove.to.row);
+        const boxSize = Board.cellW * 0.42;
+        drawGlow(() => {
+          ctx.rect(fromPos.x - boxSize, fromPos.y - boxSize, boxSize * 2, boxSize * 2);
+          ctx.rect(toPos.x - boxSize, toPos.y - boxSize, boxSize * 2, boxSize * 2);
+        }, 'rgba(255, 215, 0, 0.45)', 1.2, 6);
+      }
+
+      if (selectedPiece && !activeMoveAnim) {
+        const selPos = gridToScreen(selectedPiece.col, selectedPiece.row);
+        const selR = Board.cellW * 0.48;
+        const rot = time * 3.0;
+
+        drawGlow(() => {
+          ctx.arc(selPos.x, selPos.y, selR, 0, Math.PI * 2);
+        }, selectedPiece.side === 'red' ? '#ff3b00' : '#00f0ff', 2.2, 16);
+
+        ctx.save();
+        ctx.translate(selPos.x, selPos.y);
+        ctx.rotate(rot);
+        ctx.strokeStyle = '#ffd700';
+        ctx.lineWidth = 1.5;
+        for (let i = 0; i < 4; i++) {
+          ctx.rotate(Math.PI / 2);
+          ctx.beginPath();
+          ctx.arc(0, 0, selR + 5, -0.2, 0.2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      legalMoves.forEach(m => {
+        const pos = gridToScreen(m.col, m.row);
+        const pulse = 0.7 + 0.3 * Math.sin(time * 4.0);
+        const r = Board.cellW * 0.18;
+        drawGlow(() => {
+          ctx.arc(pos.x, pos.y, r * pulse, 0, Math.PI * 2);
+        }, 'rgba(0, 255, 120, 0.85)', 2.0, 10);
+        ctx.fillStyle = 'rgba(0, 255, 120, 0.25)';
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, r * 0.6 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      legalCaptures.forEach(c => {
+        const pos = gridToScreen(c.col, c.row);
+        const r = Board.cellW * 0.44;
+        const rot = -time * 3.5;
+        drawGlow(() => {
+          ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+        }, 'rgba(255, 20, 0, 0.95)', 2.2, 14);
+
+        ctx.save();
+        ctx.translate(pos.x, pos.y);
+        ctx.rotate(rot);
+        ctx.strokeStyle = '#ff2200';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(-r - 6, 0); ctx.lineTo(-r + 6, 0);
+        ctx.moveTo(r - 6, 0);  ctx.lineTo(r + 6, 0);
+        ctx.moveTo(0, -r - 6); ctx.lineTo(0, -r + 6);
+        ctx.moveTo(0, r - 6);  ctx.lineTo(0, r + 6);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      ctx.restore();
+    }
+
+    function renderPieces(delta, time) {
+      const radius = Board.cellW * 0.38;
+
+      // 更新正在运动中的棋子物理插值
+      let animPiecePos = null;
+      if (activeMoveAnim) {
+        activeMoveAnim.elapsed += delta;
+        const pRaw = Math.min(1.0, activeMoveAnim.elapsed / activeMoveAnim.duration);
+        // easeInOutQuad
+        const pEase = pRaw < 0.5 ? 2 * pRaw * pRaw : -1 + (4 - 2 * pRaw) * pRaw;
+        activeMoveAnim.progress = pEase;
+
+        let curX, curY, jumpHeight = 0;
+        if (activeMoveAnim.horseWaypoint) { // 战马折线
+          if (pEase < 0.5) {
+            const subP = pEase * 2;
+            curX = activeMoveAnim.from.x + (activeMoveAnim.horseWaypoint.x - activeMoveAnim.from.x) * subP;
+            curY = activeMoveAnim.from.y + (activeMoveAnim.horseWaypoint.y - activeMoveAnim.from.y) * subP;
+          } else {
+            const subP = (pEase - 0.5) * 2;
+            curX = activeMoveAnim.horseWaypoint.x + (activeMoveAnim.to.x - activeMoveAnim.horseWaypoint.x) * subP;
+            curY = activeMoveAnim.horseWaypoint.y + (activeMoveAnim.to.y - activeMoveAnim.horseWaypoint.y) * subP;
+          }
+        } else {
+          curX = activeMoveAnim.from.x + (activeMoveAnim.to.x - activeMoveAnim.from.x) * pEase;
+          curY = activeMoveAnim.from.y + (activeMoveAnim.to.y - activeMoveAnim.from.y) * pEase;
+          // 战象高抛飞跃
+          if (activeMoveAnim.piece.type === 'B') {
+            jumpHeight = Math.sin(pEase * Math.PI) * (Board.cellH * 0.85);
+          }
+        }
+
+        animPiecePos = {
+          piece: activeMoveAnim.piece,
+          x: curX,
+          y: curY - jumpHeight,
+          groundY: curY,
+          isJumping: jumpHeight > 0
+        };
+
+        if (pRaw >= 1.0) {
+          finalizeMove(activeMoveAnim.piece, activeMoveAnim.destCol, activeMoveAnim.destRow, activeMoveAnim.capturedTarget);
+          activeMoveAnim = null;
+        }
+      }
+
+      pieces.forEach(p => {
+        if (!p.alive) return;
+
+        // 如果该棋子当前正在平滑运动中，使用实时插值坐标，否则使用网格基准坐标
+        let pos, groundY, isMoving = false;
+        if (animPiecePos && animPiecePos.piece === p) {
+          pos = { x: animPiecePos.x, y: animPiecePos.y };
+          groundY = animPiecePos.groundY;
+          isMoving = true;
+        } else {
+          pos = gridToScreen(p.col, p.row);
+          groundY = pos.y;
+        }
+
+        const isSelected = selectedPiece === p;
+        const isRed = p.side === 'red';
+
+        ctx.save();
+
+        // 1. 2.5D 光影分离立体地面暗影
+        const shadowOffsetY = isMoving ? 14 : (isSelected ? 8 : 4);
+        const shadowR = isMoving ? radius * 1.15 : (isSelected ? radius * 1.08 : radius * 0.95);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+        ctx.beginPath();
+        ctx.ellipse(pos.x, groundY + shadowOffsetY, shadowR, shadowR * 0.82, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2. 棋子本体浮空
+        const renderY = isSelected && !isMoving ? pos.y - 6 : pos.y;
+        const curR = isSelected || isMoving ? radius * 1.12 : radius;
+
+        // 3. 棋子圆盘底座
+        const discGrad = ctx.createRadialGradient(pos.x, renderY, 0, pos.x, renderY, curR);
+        if (isRed) {
+          discGrad.addColorStop(0, 'rgba(80, 15, 0, 0.95)');
+          discGrad.addColorStop(0.7, 'rgba(40, 5, 0, 0.98)');
+          discGrad.addColorStop(1, 'rgba(180, 40, 0, 0.95)');
+        } else {
+          discGrad.addColorStop(0, 'rgba(0, 35, 60, 0.95)');
+          discGrad.addColorStop(0.7, 'rgba(0, 15, 30, 0.98)');
+          discGrad.addColorStop(1, 'rgba(0, 140, 200, 0.95)');
+        }
+        ctx.fillStyle = discGrad;
+        ctx.beginPath();
+        ctx.arc(pos.x, renderY, curR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 4. 外层发光同心能量金属环
+        const ringGlow = isRed ? 'rgba(255, 60, 0, 0.85)' : 'rgba(0, 240, 255, 0.85)';
+        drawGlow(() => {
+          ctx.arc(pos.x, renderY, curR - 1, 0, Math.PI * 2);
+        }, ringGlow, 1.8, isSelected || isMoving ? 16 : 8);
+
+        // 5. 核心古典书法汉字
+        const fontSize = Math.floor(curR * 1.05);
+        ctx.font = `bold ${fontSize}px "KaiTi", "STKaiti", "Microsoft YaHei", serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        if (isRed) {
+          ctx.fillStyle = isSelected || isMoving ? '#ffffff' : '#ffd700';
+          ctx.shadowColor = '#ff3300';
+        } else {
+          ctx.fillStyle = isSelected || isMoving ? '#ffffff' : '#00f0ff';
+          ctx.shadowColor = '#0088ff';
+        }
+        ctx.shadowBlur = CONFIG.useHighPerfGlow ? 0 : (isSelected || isMoving ? 16 : 8);
+        ctx.fillText(p.name, pos.x, renderY);
+
+        ctx.restore();
+      });
+
+      // 6. 三国杀式战役连破烫金大字横幅通报
+      if (bannerAnnounce) {
+        bannerAnnounce.timer -= delta;
+        const pNorm = Math.max(0, bannerAnnounce.timer / bannerAnnounce.maxTime);
+        bannerAnnounce.alpha = Math.min(1.0, pNorm * 1.5);
+        bannerAnnounce.scale = Math.min(1.0, 1.35 - (bannerAnnounce.timer / bannerAnnounce.maxTime) * 0.35);
+
+        if (bannerAnnounce.timer <= 0) {
+          bannerAnnounce = null;
+        } else {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          const midX = Board.startX + Board.width * 0.5;
+          const midY = Board.startY + Board.height * 0.5;
+
+          ctx.translate(midX, midY);
+          ctx.scale(bannerAnnounce.scale, bannerAnnounce.scale);
+
+          // 烫金书法主标题
+          ctx.font = `bold ${Math.floor(Board.cellH * 0.65)}px "KaiTi", "STKaiti", serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = bannerAnnounce.color;
+          ctx.shadowColor = bannerAnnounce.color;
+          ctx.shadowBlur = 24;
+          ctx.globalAlpha = bannerAnnounce.alpha;
+          ctx.fillText(bannerAnnounce.title, 0, -12);
+
+          // 战况小副标
+          ctx.font = `14px sans-serif`;
+          ctx.fillStyle = '#ffffff';
+          ctx.shadowBlur = 10;
+          ctx.fillText(bannerAnnounce.sub, 0, 24);
+
+          ctx.restore();
+        }
+      }
+
+      // 7. 终局绝杀横幅
+      if (winner) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const centerY = Board.startY + Board.height * 0.5;
+        const bannerW = Board.width * 0.85;
+        const bannerH = Board.cellH * 1.25;
+
+        ctx.fillStyle = 'rgba(0, 10, 25, 0.9)';
+        ctx.strokeStyle = winner === 'red' ? '#ffd700' : '#00f0ff';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.rect(Board.startX + (Board.width - bannerW) * 0.5, centerY - bannerH * 0.5, bannerW, bannerH);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = `bold ${Math.floor(bannerH * 0.42)}px "KaiTi", "STKaiti", serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = winner === 'red' ? '#ffd700' : '#00f0ff';
+        ctx.shadowColor = winner === 'red' ? '#ff3b00' : '#00f0ff';
+        ctx.shadowBlur = 18;
+        const winText = winner === 'red' ? '🏆 绝 杀 · 天 子 裁 决 (红 胜)' : '🏆 绝 杀 · 神 将 破 阵 (黑 胜)';
+        ctx.fillText(winText, Board.startX + Board.width * 0.5, centerY - 8);
+
+        ctx.font = '12px sans-serif';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.shadowBlur = 0;
+        ctx.fillText('点击棋盘任意处重开战局 (或按 R 键)', Board.startX + Board.width * 0.5, centerY + bannerH * 0.32);
+
+        ctx.restore();
+      }
+    }
+
+    // 美学风格控制
+    const STYLE_NAMES = {
+      1: '1. 全息未来经典 (Classic Holo)',
+      2: '2. 天星古阵 · 廿八星宿 (Celestial Stars)',
+      3: '3. 阵营气场 · 两仪对峙 (Dual Domain Aura)',
+      4: '4. 山河沙盘 · 军用全息 (Holo Topography)'
+    };
+
+    function setAestheticStyle(styleIndex) {
+      if (styleIndex < 1 || styleIndex > 4) return;
+      CONFIG.currentStyle = styleIndex;
+      hudStyleName.innerText = `当前风格: ${STYLE_NAMES[styleIndex]}`;
+      for (let i = 1; i <= 4; i++) {
+        const btn = document.getElementById(`btn-style-${i}`);
+        if (btn) btn.classList.toggle('active', i === styleIndex);
+      }
+    }
+
+    for (let i = 1; i <= 4; i++) {
+      const btn = document.getElementById(`btn-style-${i}`);
+      if (btn) btn.addEventListener('click', () => setAestheticStyle(i));
+    }
+
+    // 渲染主循环 (带震屏与增量时间)
+    let lastTime = performance.now();
+    let frameCount = 0;
+    let fpsTimer = 0;
+
+    function renderLoop(now) {
+      const delta = Math.min(0.1, (now - lastTime) / 1000);
+      lastTime = now;
+      const time = now * 0.001;
+
+      frameCount++;
+      fpsTimer += delta;
+      if (fpsTimer >= 0.5) {
+        const fps = Math.round(frameCount / fpsTimer);
+        hudFps.innerText = `FPS: ${fps}`;
+        frameCount = 0;
+        fpsTimer = 0;
+      }
+
+      ctx.save();
+
+      // 震屏偏移
+      if (screenShake.duration > 0 && screenShake.elapsed < screenShake.duration) {
+        screenShake.elapsed += delta;
+        const progress = 1.0 - screenShake.elapsed / screenShake.duration;
+        const offset = screenShake.intensity * progress;
+        const shakeX = (Math.random() - 0.5) * offset * 2;
+        const shakeY = (Math.random() - 0.5) * offset * 2;
+        ctx.translate(shakeX, shakeY);
+      }
+
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(-50, -50, canvas.width + 100, canvas.height + 100);
+
+      renderBoard(time);
+      renderHighlights(time);
+      renderParticlesAndTrails(delta, time);
+      renderPieces(delta, time);
+
+      ctx.restore();
+
+      requestAnimationFrame(renderLoop);
+    }
+
+    // 快捷键监听
+    window.addEventListener('keydown', (e) => {
+      initAudio();
+
+      if (e.key === '1') setAestheticStyle(1);
+      if (e.key === '2') setAestheticStyle(2);
+      if (e.key === '3') setAestheticStyle(3);
+      if (e.key === '4') setAestheticStyle(4);
+
+      if (e.key === 'g' || e.key === 'G') {
+        CONFIG.useHighPerfGlow = !CONFIG.useHighPerfGlow;
+        hudGlow.innerText = CONFIG.useHighPerfGlow ? '发光模式: 高性能线条' : '发光模式: 极致ShadowBlur';
+        hudGlow.classList.toggle('active', !CONFIG.useHighPerfGlow);
+      }
+
+      if (e.key === 'h' || e.key === 'H') {
+        CONFIG.showHud = !CONFIG.showHud;
+        hud.style.opacity = CONFIG.showHud ? '1' : '0';
+        rightHud.style.opacity = CONFIG.showHud ? '1' : '0';
+        styleBar.style.opacity = CONFIG.showHud ? '1' : '0';
+      }
+
+      if (e.key === 'r' || e.key === 'R') {
+        initPieces();
+      }
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+
+    // 启动初始化
+    initPieces();
+    initRiverParticles();
+    initStarDust();
+    resizeCanvas();
+    requestAnimationFrame(renderLoop);
+  </script>
+</body>
+</html>
