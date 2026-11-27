@@ -1,3 +1,14 @@
+---
+AIGC:
+    Label: "1"
+    ContentProducer: 001191440300708461136T1XGW3
+    ProduceID: 50ba561e1d202ea2c153a4da706120de_ce190c85ea4911f1a20652540072b1e8
+    ReservedCode1: V+6+vcXKTG3oLUXLf3daE2Bf0A1C2DExE2Hxnt+0lEAkpzvAPl+S83WzAnVIHw0bhg91ERX1CwOGow6TrCx4S/1ZlO1kmRogQ9VjeEdmvu+mKar/8qR7i15No/Sl5ldKqy//i5J++y7RvWl6nHDTY66CNhvwVquEjcIB8uX+70fe4j9BE6RMxe40mQA=
+    ContentPropagator: 001191440300708461136T1XGW3
+    PropagateID: 50ba561e1d202ea2c153a4da706120de_ce190c85ea4911f1a20652540072b1e8
+    ReservedCode2: V+6+vcXKTG3oLUXLf3daE2Bf0A1C2DExE2Hxnt+0lEAkpzvAPl+S83WzAnVIHw0bhg91ERX1CwOGow6TrCx4S/1ZlO1kmRogQ9VjeEdmvu+mKar/8qR7i15No/Sl5ldKqy//i5J++y7RvWl6nHDTY66CNhvwVquEjcIB8uX+70fe4j9BE6RMxe40mQA=
+---
+
 # 1.5 MVP 验证
 
 ## 原则：验证通过才建仓库
@@ -32,3 +43,4 @@
 
 - 已发生：以上验证项在赛前均实际跑过，录像为本节主要证据。
 - 待确认：验证时的帧率、延迟等量化指标未做系统测量，本仓库不引用未经测量的数字。
+*（内容由AI生成，仅供参考）*

@@ -1,3 +1,14 @@
+---
+AIGC:
+    Label: "1"
+    ContentProducer: 001191440300708461136T1XGW3
+    ProduceID: 50ba561e1d202ea2c153a4da706120de_cc48513cea4911f1a20652540072b1e8
+    ReservedCode1: mtnLAS59a1qZGadG3QEs21lYFRmcUe8Klsmhye0/nSFqlhZ7WOYq/1FGEzeQs7fJ7Fmd1glujerp6iAucsD21IK+A74+mUUkZyZRdNpeZt/gq+BJDz4uvowxU87xFPbQZwAhDB8RMs2w6rkW4AAdbkPSBQTwrKHmy9XXMAa1qpaEtX4PDGyoMFyO8Pk=
+    ContentPropagator: 001191440300708461136T1XGW3
+    PropagateID: 50ba561e1d202ea2c153a4da706120de_cc48513cea4911f1a20652540072b1e8
+    ReservedCode2: mtnLAS59a1qZGadG3QEs21lYFRmcUe8Klsmhye0/nSFqlhZ7WOYq/1FGEzeQs7fJ7Fmd1glujerp6iAucsD21IK+A74+mUUkZyZRdNpeZt/gq+BJDz4uvowxU87xFPbQZwAhDB8RMs2w6rkW4AAdbkPSBQTwrKHmy9XXMAa1qpaEtX4PDGyoMFyO8Pk=
+---
+
 # 阶段地图：仓库怎么读
 
 本仓库按**参赛时间轴**组织，而不是按代码模块组织。原因很简单：这是一个 3 天现场黑客松的参赛留档，评审看的是"你怎么想到、怎么收敛、现场做了什么"，代码只是其中一环。
@@ -43,3 +54,4 @@ src/ tools/ scripts/      可运行代码与脚本
 ## 证据状态
 
 本仓库的文档分两类：**已发生的**（赛前研究、赛前 MVP 验证，有材料可查）和**计划中的**（现场与赛后文档，现场结束前为占位）。计划性内容一律不写完成时态。
+*（内容由AI生成，仅供参考）*

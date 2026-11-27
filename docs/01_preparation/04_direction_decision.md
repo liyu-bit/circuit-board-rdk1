@@ -1,3 +1,14 @@
+---
+AIGC:
+    Label: "1"
+    ContentProducer: 001191440300708461136T1XGW3
+    ProduceID: 50ba561e1d202ea2c153a4da706120de_cd4a4946ea4911f1961f525400f8a581
+    ReservedCode1: WNH3H9ZqzOAoDiiPZ8XUYsf2YpEpP/Qt/Zx3QctCr2GkkwkYYZ/ryrBWSUXt2aS9xSXCOaom7VvJeI47n7JIeWFpO6vYH3DgE4x2yh3+7j8L49epj6f5Cvs3MzAtaG5CJudVufbTqE3PKi6zcNxCZGNha2OC9TudIOu2qo78+GeqttzPrtEcfnBzMv4=
+    ContentPropagator: 001191440300708461136T1XGW3
+    PropagateID: 50ba561e1d202ea2c153a4da706120de_cd4a4946ea4911f1961f525400f8a581
+    ReservedCode2: WNH3H9ZqzOAoDiiPZ8XUYsf2YpEpP/Qt/Zx3QctCr2GkkwkYYZ/ryrBWSUXt2aS9xSXCOaom7VvJeI47n7JIeWFpO6vYH3DgE4x2yh3+7j8L49epj6f5Cvs3MzAtaG5CJudVufbTqE3PKi6zcNxCZGNha2OC9TudIOu2qo78+GeqttzPrtEcfnBzMv4=
+---
+
 # 1.4 方向决策
 
 ## 结论
@@ -34,3 +45,4 @@
 
 - 已发生：方向决策结论与理由为赛前记录。
 - 待确认：RDK 平台的实机可用性与现场器材到位情况，赛前无法完全确认。
+*（内容由AI生成，仅供参考）*
